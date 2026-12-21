@@ -68,7 +68,7 @@ func createRuleset(c Config, abi abiInfo, rules []Rule) (fd int, eff Config, err
 
 	// Remark: The "refer" right is implicit, but only enabled if
 	// any of the other filesystem access rights is handled.
-	if c.HandledAccessFS.isEmpty() && c.HandledAccessNet.isEmpty() && c.Scoped.isEmpty() {
+	if c.HandledAccessFS.isEmpty() && c.HandledAccessNet.isEmpty() && c.Scoped.isEmpty() && c.HandledPermissions.isEmpty() {
 		return -1, c, nil // Success: Nothing to restrict.
 	}
 
@@ -85,6 +85,11 @@ func createRuleset(c Config, abi abiInfo, rules []Rule) (fd int, eff Config, err
 		return -1, Config{}, bug(fmt.Errorf("landlock_create_ruleset: %w", err))
 	}
 
+	if err := addQuietPermissionRules(fd, c); err != nil {
+		syscall.Close(fd)
+		return -1, Config{}, err
+	}
+
 	for _, rule := range rules {
 		if err := rule.addToRuleset(fd, c); err != nil {
 			syscall.Close(fd)
@@ -92,6 +97,31 @@ func createRuleset(c Config, abi abiInfo, rules []Rule) (fd int, eff Config, err
 		}
 	}
 	return fd, c, nil
+}
+
+func addQuietPermissionRules(rulesetFD int, c Config) error {
+	if !c.quietAll {
+		return nil
+	}
+	if c.HandledPermissions&ll.PermissionNamespaceUse != 0 {
+		attr := ll.NamespaceAttr{
+			Permissions:         ll.PermissionNamespaceUse,
+			QuietNamespaceTypes: ^uint64(0),
+		}
+		if err := ll.LandlockAddNamespaceRule(rulesetFD, &attr, 0); err != nil {
+			return bug(fmt.Errorf("landlock_add_rule(namespace quiet): %w", err))
+		}
+	}
+	if c.HandledPermissions&ll.PermissionCapabilityUse != 0 {
+		attr := ll.CapabilityAttr{
+			Permissions:       ll.PermissionCapabilityUse,
+			QuietCapabilities: ^uint64(0),
+		}
+		if err := ll.LandlockAddCapabilityRule(rulesetFD, &attr, 0); err != nil {
+			return bug(fmt.Errorf("landlock_add_rule(capability quiet): %w", err))
+		}
+	}
+	return nil
 }
 
 // restrict is the actual implementation which sets up Landlock.

@@ -31,6 +31,14 @@ func LandlockAddNetPortRule(rulesetFD int, attr *NetPortAttr, flags int) error {
 	return syscall.ENOSYS
 }
 
+func LandlockAddNamespaceRule(rulesetFD int, attr *NamespaceAttr, flags int) error {
+	return syscall.ENOSYS
+}
+
+func LandlockAddCapabilityRule(rulesetFD int, attr *CapabilityAttr, flags int) error {
+	return syscall.ENOSYS
+}
+
 func AllThreadsLandlockRestrictSelf(rulesetFD int, flags uint32) (err error) {
 	return syscall.ENOSYS
 }

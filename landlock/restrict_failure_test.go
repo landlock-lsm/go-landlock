@@ -143,6 +143,7 @@ func TestUnknownAccessRights(t *testing.T) {
 		unknownFS     = landlock.AccessFSSet(1 << 63)
 		unknownNet    = landlock.AccessNetSet(1 << 63)
 		unknownScoped = landlock.ScopedSet(1 << 63)
+		unknownPerm   = landlock.PermissionSet(1 << 63)
 	)
 
 	for _, tc := range []struct {
@@ -170,6 +171,11 @@ func TestUnknownAccessRights(t *testing.T) {
 			cfg:     landlock.Config{HandledAccessFS: unknownFS},
 			enforce: func(c landlock.Config) error { return c.Restrict(landlock.RODirs("/")) },
 		},
+		{
+			name:    "RestrictUnknownPermission",
+			cfg:     landlock.Config{HandledPermissions: ll.PermissionCapabilityUse | unknownPerm},
+			enforce: func(c landlock.Config) error { return c.Restrict() },
+		},
 	} {
 		for _, mode := range []struct {
 			name string
@@ -194,5 +200,63 @@ func TestUnknownAccessRights(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestIncompatiblePermissionRules(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cfg  landlock.Config
+		rule landlock.Rule
+	}{
+		{
+			name: "CapabilitiesOnV11Strict",
+			cfg:  landlock.V11,
+			rule: landlock.UseCapabilities(unix.CAP_SYS_ADMIN),
+		},
+		{
+			name: "CapabilitiesOnV11BestEffort",
+			cfg:  landlock.V11.BestEffort(),
+			rule: landlock.UseCapabilities(unix.CAP_SYS_ADMIN),
+		},
+		{
+			name: "NamespacesOnV11Strict",
+			cfg:  landlock.V11,
+			rule: landlock.UseNamespaces(unix.CLONE_NEWUSER),
+		},
+		{
+			name: "NamespacesOnV11BestEffort",
+			cfg:  landlock.V11.BestEffort(),
+			rule: landlock.UseNamespaces(unix.CLONE_NEWUSER),
+		},
+		{
+			name: "NegativeCapability",
+			cfg:  landlock.V12.BestEffort(),
+			rule: landlock.UseCapabilities(-1),
+		},
+		{
+			name: "OutOfRangeCapability",
+			cfg:  landlock.V12.BestEffort(),
+			rule: landlock.UseCapabilities(64),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.cfg.Restrict(tc.rule)
+			if !errors.Is(err, unix.EINVAL) {
+				t.Errorf("%v.Restrict(%v): got %v, want EINVAL", tc.cfg, tc.rule, err)
+			}
+			if err != nil && !strings.Contains(err.Error(), "incompatible rule") {
+				t.Errorf("%v.Restrict(%v): got %v, want 'incompatible rule'", tc.cfg, tc.rule, err)
+			}
+		})
+	}
+}
+
+func TestPermissionRulesRejectedByNonPermissionRestrictMethods(t *testing.T) {
+	if err := landlock.V12.BestEffort().RestrictPaths(landlock.UseCapabilities(unix.CAP_SYS_ADMIN)); !errors.Is(err, unix.EINVAL) {
+		t.Errorf("RestrictPaths(UseCapabilities): got %v, want EINVAL", err)
+	}
+	if err := landlock.V12.BestEffort().RestrictNet(landlock.UseNamespaces(unix.CLONE_NEWUSER)); !errors.Is(err, unix.EINVAL) {
+		t.Errorf("RestrictNet(UseNamespaces): got %v, want EINVAL", err)
 	}
 }

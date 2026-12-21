@@ -58,6 +58,15 @@ const (
 	ScopeSignal
 )
 
+// Landlock permission flags.
+//
+// Please see the full documentation at
+// https://www.kernel.org/doc/html/latest/userspace-api/landlock.html#permission-flags.
+const (
+	PermissionNamespaceUse = 1 << iota
+	PermissionCapabilityUse
+)
+
 // Flags for [AllThreadsLandlockRestrictSelf].
 //
 // Please see full documentation at
@@ -101,6 +110,11 @@ type RulesetAttr struct {
 	QuietAccessFS  uint64
 	QuietAccessNet uint64
 	QuietScoped    uint64
+
+	// HandledPermissions is a bit mask of handled permissions.
+	//
+	// This field is available since Landlock ABI version 12.
+	HandledPermissions uint64
 }
 
 // PathBeneathAttr references a file hierarchy and defines the desired
@@ -120,4 +134,35 @@ type PathBeneathAttr struct {
 type NetPortAttr struct {
 	AllowedAccess uint64
 	Port          uint64
+}
+
+// NamespaceAttr specifies which namespace types may be created or
+// reassociated with.
+type NamespaceAttr struct {
+	// Permissions must be set to [PermissionNamespaceUse].
+	Permissions uint64
+
+	// AllowedNamespaceTypes is a bit mask of namespace types
+	// (CLONE_NEW* flags) to allow under this rule.
+	AllowedNamespaceTypes uint64
+
+	// QuietNamespaceTypes is a bit mask of namespace types
+	// (CLONE_NEW* flags) whose denial by this layer should not be
+	// submitted to audit.
+	QuietNamespaceTypes uint64
+}
+
+// CapabilityAttr specifies which Linux capabilities may be used.
+type CapabilityAttr struct {
+	// Permissions must be set to [PermissionCapabilityUse].
+	Permissions uint64
+
+	// AllowedCapabilities is a bit mask of capabilities
+	// (1 << CAP_*) to allow under this rule.
+	AllowedCapabilities uint64
+
+	// QuietCapabilities is a bit mask of capabilities
+	// (1 << CAP_*) whose denial by this layer should not be
+	// submitted to audit.
+	QuietCapabilities uint64
 }

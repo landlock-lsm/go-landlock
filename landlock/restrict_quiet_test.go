@@ -3,12 +3,16 @@
 package landlock_test
 
 import (
+	"errors"
 	"path/filepath"
+	"runtime"
+	"syscall"
 	"testing"
 
 	"github.com/landlock-lsm/go-landlock/landlock"
 	"github.com/landlock-lsm/go-landlock/landlock/lltest"
 	ll "github.com/landlock-lsm/go-landlock/landlock/syscall"
+	"golang.org/x/sys/unix"
 )
 
 func TestQuietPathsWithRestrictPaths(t *testing.T) {
@@ -113,4 +117,59 @@ func TestQuietPathsIgnoreIfMissing(t *testing.T) {
 			t.Errorf("Restrict(QuietPaths(%q).IgnoreIfMissing()): unexpected error: %v", missing, err)
 		}
 	})
+}
+
+func TestQuietAllV12BestEffort(t *testing.T) {
+	lltest.RunInSubprocess(t, func() {
+		cfg := landlock.V12.QuietAll().BestEffort()
+		if err := cfg.Restrict(landlock.RODirs("/")); err != nil {
+			t.Errorf("%v.Restrict(): unexpected error: %v", cfg, err)
+		}
+	})
+}
+
+func TestQuietAllWithPermissionsDoesNotGrantAccess(t *testing.T) {
+	lltest.RequireABI(t, 12)
+
+	for _, tc := range []struct {
+		name string
+		cfg  landlock.Config
+	}{
+		{
+			name: "V12QuietAll",
+			cfg:  landlock.V12.QuietAll(),
+		},
+		{
+			name: "CapabilityOnlyQuietAll",
+			cfg:  landlock.Config{HandledPermissions: ll.PermissionCapabilityUse}.QuietAll(),
+		},
+		{
+			name: "NamespaceOnlyQuietAll",
+			cfg:  landlock.Config{HandledPermissions: ll.PermissionNamespaceUse}.QuietAll(),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runInUserUTSNamespace(t, func() {
+				var rules []landlock.Rule
+				if tc.cfg.HandledAccessFS != 0 {
+					rules = append(rules, landlock.RODirs("/"))
+				}
+				if err := tc.cfg.Restrict(rules...); err != nil {
+					t.Fatalf("%v.Restrict(): unexpected error: %v", tc.cfg, err)
+				}
+
+				runtime.LockOSThread()
+				if tc.cfg.HandledPermissions&ll.PermissionCapabilityUse != 0 {
+					if err := unix.Sethostname([]byte("quiettest")); !errors.Is(err, syscall.EPERM) {
+						t.Errorf("Sethostname() = %v, want EPERM", err)
+					}
+				}
+				if tc.cfg.HandledPermissions&ll.PermissionNamespaceUse != 0 {
+					if err := unix.Unshare(unix.CLONE_NEWUTS); !errors.Is(err, syscall.EPERM) {
+						t.Errorf("Unshare(CLONE_NEWUTS) = %v, want EPERM", err)
+					}
+				}
+			})
+		})
+	}
 }

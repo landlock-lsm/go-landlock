@@ -7,6 +7,7 @@ type abiInfo struct {
 	supportedAccessFS      AccessFSSet
 	supportedAccessNet     AccessNetSet
 	supportedScoped        ScopedSet
+	supportedPermissions   PermissionSet
 	supportedRestrictFlags restrictFlagsSet
 	supportsQuiet          bool
 }
@@ -81,14 +82,24 @@ var abiInfos = []abiInfo{
 		supportedRestrictFlags: (1 << 5) - 1,
 		supportsQuiet:          true,
 	},
+	{
+		version:                12,
+		supportedAccessFS:      (1 << 17) - 1,
+		supportedAccessNet:     (1 << 4) - 1,
+		supportedScoped:        (1 << 2) - 1,
+		supportedPermissions:   (1 << 2) - 1,
+		supportedRestrictFlags: (1 << 5) - 1,
+		supportsQuiet:          true,
+	},
 }
 
 func (a abiInfo) asConfig() Config {
 	return Config{
-		HandledAccessFS:  a.supportedAccessFS,
-		HandledAccessNet: a.supportedAccessNet,
-		Scoped:           a.supportedScoped,
-		flags:            0,
+		HandledAccessFS:    a.supportedAccessFS,
+		HandledAccessNet:   a.supportedAccessNet,
+		Scoped:             a.supportedScoped,
+		HandledPermissions: a.supportedPermissions,
+		flags:              0,
 	}
 }
 

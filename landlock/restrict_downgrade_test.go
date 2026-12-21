@@ -23,6 +23,12 @@ func rulesEqual(a, b Rule) bool {
 	case QuietNetRule:
 		b, ok := b.(QuietNetRule)
 		return ok && slices.Equal(a.ports, b.ports)
+	case CapabilityRule:
+		b, ok := b.(CapabilityRule)
+		return ok && a == b
+	case NamespaceRule:
+		b, ok := b.(NamespaceRule)
+		return ok && a == b
 	case *compositeRule:
 		b, ok := b.(*compositeRule)
 		if !ok || len(a.rules) != len(b.rules) {
@@ -384,6 +390,68 @@ func TestDowngrade(t *testing.T) {
 			supportedABI: 9,
 			wantCfg:      Config{HandledAccessNet: ll.AccessNetConnectTCP},
 			wantRules:    []Rule{QuietPorts(53)},
+		},
+		// V12→V11 boundary: capability and namespace permissions stripped
+		{
+			name:         "NoopV12",
+			cfg:          abiInfos[12].asConfig(),
+			supportedABI: 12,
+			wantCfg:      abiInfos[12].asConfig(),
+			wantRules:    nil,
+		},
+		{
+			name: "PermissionsStrippedOnV11",
+			cfg: Config{
+				HandledPermissions: ll.PermissionNamespaceUse | ll.PermissionCapabilityUse,
+			},
+			rules:        []Rule{UseNamespaces(0x10000000), UseCapabilities(21)},
+			supportedABI: 11,
+			wantCfg:      Config{},
+			wantRules: []Rule{
+				NamespaceRule{permissions: 0, allowed: 0x10000000},
+				CapabilityRule{permissions: 0, allowed: uint64(1) << 21},
+			},
+		},
+		{
+			name: "PermissionsKeptOnV12",
+			cfg: Config{
+				HandledPermissions: ll.PermissionNamespaceUse | ll.PermissionCapabilityUse,
+			},
+			rules:        []Rule{UseNamespaces(0x10000000), UseCapabilities(21)},
+			supportedABI: 12,
+			wantCfg: Config{
+				HandledPermissions: ll.PermissionNamespaceUse | ll.PermissionCapabilityUse,
+			},
+			wantRules: []Rule{UseNamespaces(0x10000000), UseCapabilities(21)},
+		},
+		{
+			name: "QuietWithPermissionsDowngradedOnV11",
+			cfg: Config{
+				HandledAccessFS:    ll.AccessFSReadFile,
+				HandledPermissions: ll.PermissionNamespaceUse | ll.PermissionCapabilityUse,
+				quietAll:           true,
+			},
+			rules:        []Rule{UseCapabilities(21)},
+			supportedABI: 11,
+			wantCfg: Config{
+				HandledAccessFS: ll.AccessFSReadFile,
+				quietAll:        true,
+			},
+			wantRules: []Rule{CapabilityRule{permissions: 0, allowed: uint64(1) << 21}},
+		},
+		{
+			name: "QuietWithPermissionsDowngradedOnV9",
+			cfg: Config{
+				HandledAccessFS:    ll.AccessFSReadFile,
+				HandledPermissions: ll.PermissionNamespaceUse | ll.PermissionCapabilityUse,
+				quietAll:           true,
+			},
+			rules:        []Rule{UseCapabilities(21)},
+			supportedABI: 9,
+			wantCfg: Config{
+				HandledAccessFS: ll.AccessFSReadFile,
+			},
+			wantRules: []Rule{CapabilityRule{permissions: 0, allowed: uint64(1) << 21}},
 		},
 		{
 			name: "CompositeWithReferFallsBackToV0",

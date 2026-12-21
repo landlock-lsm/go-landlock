@@ -13,19 +13,37 @@ func TestABIVersionsIncrementing(t *testing.T) {
 }
 
 func TestSupportedAccessFS(t *testing.T) {
-	got := abiInfos[11].supportedAccessFS
+	got := abiInfos[12].supportedAccessFS
 	want := supportedAccessFS
 
 	if got != want {
-		t.Errorf("V11 supported access FS: got %v, want %v", got, want)
+		t.Errorf("V12 supported access FS: got %v, want %v", got, want)
 	}
 }
 
 func TestSupportedAccessNet(t *testing.T) {
-	got := abiInfos[11].supportedAccessNet
+	got := abiInfos[12].supportedAccessNet
 	want := supportedAccessNet
 
 	if got != want {
-		t.Errorf("V11 supported access Net: got %v, want %v", got, want)
+		t.Errorf("V12 supported access Net: got %v, want %v", got, want)
+	}
+}
+
+func TestSupportedScoped(t *testing.T) {
+	got := abiInfos[12].supportedScoped
+	want := supportedScoped
+
+	if got != want {
+		t.Errorf("V12 supported scoped: got %v, want %v", got, want)
+	}
+}
+
+func TestSupportedPermissions(t *testing.T) {
+	got := abiInfos[12].supportedPermissions
+	want := supportedPermissions
+
+	if got != want {
+		t.Errorf("V12 supported permissions: got %v, want %v", got, want)
 	}
 }

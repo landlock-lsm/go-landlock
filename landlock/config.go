@@ -182,6 +182,9 @@ var (
 	V10 = abiInfos[10].asConfig()
 	// Landlock V11 support (same access rights as V10)
 	V11 = abiInfos[11].asConfig()
+	// Landlock V12 support (V11 + restricting capabilities and
+	// namespaces)
+	V12 = abiInfos[12].asConfig()
 )
 
 // v0 denotes "no Landlock support". Only used internally.
@@ -200,6 +203,8 @@ type Config struct {
 	HandledAccessNet AccessNetSet
 	// Scoped is the set of IPC scopes to restrict.
 	Scoped ScopedSet
+	// HandledPermissions is the set of per-category permissions to restrict.
+	HandledPermissions PermissionSet
 
 	flags      restrictFlagsSet
 	quietAll   bool
@@ -253,6 +258,14 @@ func NewConfig(args ...any) (*Config, error) {
 				return nil, errors.New("unsupported ScopedSet value; upgrade go-landlock?")
 			}
 			c.Scoped = arg
+		case PermissionSet:
+			if !c.HandledPermissions.isEmpty() {
+				return nil, errors.New("only one PermissionSet may be provided")
+			}
+			if !arg.valid() {
+				return nil, errors.New("unsupported PermissionSet value; upgrade go-landlock?")
+			}
+			c.HandledPermissions = arg
 		default:
 			return nil, fmt.Errorf("unsupported argument %v", arg)
 		}
@@ -297,6 +310,11 @@ func (c Config) String() string {
 		scopedDesc = "all"
 	}
 
+	permDesc := c.HandledPermissions.String()
+	if abi.supportedPermissions == c.HandledPermissions && c.HandledPermissions != 0 {
+		permDesc = "all"
+	}
+
 	extra := ""
 	if c.flags != 0 {
 		extra += fmt.Sprintf(" (flags: %s)", c.flags.String())
@@ -315,7 +333,7 @@ func (c Config) String() string {
 		version = fmt.Sprintf("V%v", abi.version)
 	}
 
-	return fmt.Sprintf("{Landlock %v; FS: %v; Net: %v; Scoped: %v%v}", version, fsDesc, netDesc, scopedDesc, extra)
+	return fmt.Sprintf("{Landlock %v; FS: %v; Net: %v; Scoped: %v; Permissions: %v%v}", version, fsDesc, netDesc, scopedDesc, permDesc, extra)
 }
 
 // BestEffort returns a config that will opportunistically enforce
@@ -397,9 +415,10 @@ func (c Config) DisableLoggingForSubdomains() Config {
 //   - Filesystem and network denials are only quieted for the objects
 //     which are marked with the [QuietPaths] and [QuietPorts] rules.
 //     Without such a rule, QuietAll has no effect on them.
-//   - IPC scope denials do not need to be marked and are quieted
-//     outright: after QuietAll, denials for the scopes restricted by
-//     this Config are not logged at all.
+//   - IPC scope, capability, and namespace denials do not need to be
+//     marked and are quieted outright: after QuietAll, denials for
+//     the scopes and permissions restricted by this Config are not
+//     logged at all.
 //
 // Quieting only affects audit logging.  The affected accesses are
 // still denied.
@@ -686,14 +705,18 @@ type PathOpt = Rule
 
 // valid is true if c only uses access rights known to Go-Landlock.
 func (c Config) valid() bool {
-	return c.HandledAccessFS.valid() && c.HandledAccessNet.valid() && c.Scoped.valid()
+	return c.HandledAccessFS.valid() &&
+		c.HandledAccessNet.valid() &&
+		c.Scoped.valid() &&
+		c.HandledPermissions.valid()
 }
 
 // compatibleWithABI is true if c is compatible to work at the given Landlock ABI level.
 func (c Config) compatibleWithABI(abi abiInfo) bool {
 	return (c.HandledAccessFS.isSubset(abi.supportedAccessFS) &&
 		c.HandledAccessNet.isSubset(abi.supportedAccessNet) &&
-		c.Scoped.isSubset(abi.supportedScoped)) &&
+		c.Scoped.isSubset(abi.supportedScoped) &&
+		c.HandledPermissions.isSubset(abi.supportedPermissions)) &&
 		c.flags.isSubset(abi.supportedRestrictFlags) &&
 		(!c.quietAll || abi.supportsQuiet)
 }
@@ -734,23 +757,25 @@ func (c Config) quietScoped() ScopedSet {
 // they are a subset of these, as the kernel requires.
 func (c Config) rulesetAttr() ll.RulesetAttr {
 	return ll.RulesetAttr{
-		HandledAccessFS:  uint64(c.HandledAccessFS),
-		HandledAccessNet: uint64(c.HandledAccessNet),
-		Scoped:           uint64(c.Scoped),
-		QuietAccessFS:    uint64(c.quietAccessFS()),
-		QuietAccessNet:   uint64(c.quietAccessNet()),
-		QuietScoped:      uint64(c.quietScoped()),
+		HandledAccessFS:    uint64(c.HandledAccessFS),
+		HandledAccessNet:   uint64(c.HandledAccessNet),
+		Scoped:             uint64(c.Scoped),
+		QuietAccessFS:      uint64(c.quietAccessFS()),
+		QuietAccessNet:     uint64(c.quietAccessNet()),
+		QuietScoped:        uint64(c.quietScoped()),
+		HandledPermissions: uint64(c.HandledPermissions),
 	}
 }
 
 // restrictTo returns a config that is a subset of c and which is compatible with the given ABI.
 func (c Config) restrictTo(abi abiInfo) Config {
 	return Config{
-		HandledAccessFS:  c.HandledAccessFS.intersect(abi.supportedAccessFS),
-		HandledAccessNet: c.HandledAccessNet.intersect(abi.supportedAccessNet),
-		Scoped:           c.Scoped.intersect(abi.supportedScoped),
-		flags:            c.flags.intersect(abi.supportedRestrictFlags),
-		quietAll:         c.quietAll && abi.supportsQuiet,
-		bestEffort:       true,
+		HandledAccessFS:    c.HandledAccessFS.intersect(abi.supportedAccessFS),
+		HandledAccessNet:   c.HandledAccessNet.intersect(abi.supportedAccessNet),
+		Scoped:             c.Scoped.intersect(abi.supportedScoped),
+		HandledPermissions: c.HandledPermissions.intersect(abi.supportedPermissions),
+		flags:              c.flags.intersect(abi.supportedRestrictFlags),
+		quietAll:           c.quietAll && abi.supportsQuiet,
+		bestEffort:         true,
 	}
 }

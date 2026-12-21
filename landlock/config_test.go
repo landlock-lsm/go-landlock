@@ -14,86 +14,98 @@ func TestConfigString(t *testing.T) {
 	}{
 		{
 			cfg:  Config{HandledAccessFS: 0, HandledAccessNet: 0},
-			want: "{Landlock V0; FS: ∅; Net: ∅; Scoped: ∅}",
+			want: "{Landlock V0; FS: ∅; Net: ∅; Scoped: ∅; Permissions: ∅}",
 		},
 		{
 			cfg:  Config{HandledAccessFS: ll.AccessFSWriteFile},
-			want: "{Landlock V1; FS: {write_file}; Net: ∅; Scoped: ∅}",
+			want: "{Landlock V1; FS: {write_file}; Net: ∅; Scoped: ∅; Permissions: ∅}",
 		},
 		{
 			cfg:  Config{HandledAccessNet: ll.AccessNetBindTCP},
-			want: "{Landlock V4; FS: ∅; Net: {bind_tcp}; Scoped: ∅}",
+			want: "{Landlock V4; FS: ∅; Net: {bind_tcp}; Scoped: ∅; Permissions: ∅}",
 		},
 		{
 			cfg:  V1,
-			want: "{Landlock V1; FS: all; Net: ∅; Scoped: ∅}",
+			want: "{Landlock V1; FS: all; Net: ∅; Scoped: ∅; Permissions: ∅}",
 		},
 		{
 			cfg:  V1.BestEffort(),
-			want: "{Landlock V1; FS: all; Net: ∅; Scoped: ∅ (best effort)}",
+			want: "{Landlock V1; FS: all; Net: ∅; Scoped: ∅; Permissions: ∅ (best effort)}",
 		},
 		{
 			cfg:  V5,
-			want: "{Landlock V5; FS: all; Net: all; Scoped: ∅}",
+			want: "{Landlock V5; FS: all; Net: all; Scoped: ∅; Permissions: ∅}",
 		},
 		{
 			cfg:  V6,
-			want: "{Landlock V6; FS: all; Net: all; Scoped: all}",
+			want: "{Landlock V6; FS: all; Net: all; Scoped: all; Permissions: ∅}",
 		},
 		{
 			// V7 and V8 are the same as V6...
 			cfg:  V7,
-			want: "{Landlock V6; FS: all; Net: all; Scoped: all}",
+			want: "{Landlock V6; FS: all; Net: all; Scoped: all; Permissions: ∅}",
 		},
 		{
 			cfg:  V8,
-			want: "{Landlock V6; FS: all; Net: all; Scoped: all}",
+			want: "{Landlock V6; FS: all; Net: all; Scoped: all; Permissions: ∅}",
 		},
 		{
 			cfg:  V9,
-			want: "{Landlock V9; FS: all; Net: all; Scoped: all}",
+			want: "{Landlock V9; FS: all; Net: all; Scoped: all; Permissions: ∅}",
 		},
 		{
 			cfg:  V10,
-			want: "{Landlock V10; FS: all; Net: all; Scoped: all}",
+			want: "{Landlock V10; FS: all; Net: all; Scoped: all; Permissions: ∅}",
 		},
 		{
 			// V11 is the same as V10...
 			cfg:  V11,
-			want: "{Landlock V10; FS: all; Net: all; Scoped: all}",
+			want: "{Landlock V10; FS: all; Net: all; Scoped: all; Permissions: ∅}",
+		},
+		{
+			cfg:  V12,
+			want: "{Landlock V12; FS: all; Net: all; Scoped: all; Permissions: all}",
 		},
 		{
 			cfg:  Config{HandledAccessNet: ll.AccessNetBindUDP},
-			want: "{Landlock V10; FS: ∅; Net: {bind_udp}; Scoped: ∅}",
+			want: "{Landlock V10; FS: ∅; Net: {bind_udp}; Scoped: ∅; Permissions: ∅}",
+		},
+		{
+			cfg:  Config{HandledPermissions: ll.PermissionCapabilityUse},
+			want: "{Landlock V12; FS: ∅; Net: ∅; Scoped: ∅; Permissions: {capability_use}}",
 		},
 		{
 			// ...unless you enable one of the logging flags.
 			cfg:  V7.EnableLoggingForSubprocesses(),
-			want: "{Landlock V7; FS: all; Net: all; Scoped: all (flags: log_new_exec_on)}",
+			want: "{Landlock V7; FS: all; Net: all; Scoped: all; Permissions: ∅ (flags: log_new_exec_on)}",
 		},
 		{
 			// ...or some other ones.
 			cfg:  V7.DisableLoggingForOriginatingProcess().DisableLoggingForSubdomains(),
-			want: "{Landlock V7; FS: all; Net: all; Scoped: all (flags: log_same_exec_off,log_subdomains_off)}",
+			want: "{Landlock V7; FS: all; Net: all; Scoped: all; Permissions: ∅ (flags: log_same_exec_off,log_subdomains_off)}",
 		},
 		{
 			// Quieting requires V10, even if the restricted
 			// access rights would work on older versions.
 			cfg:  V10.QuietAll(),
-			want: "{Landlock V10; FS: all; Net: all; Scoped: all (quiet)}",
+			want: "{Landlock V10; FS: all; Net: all; Scoped: all; Permissions: ∅ (quiet)}",
 		},
 		{
 			// Quieting alone already requires V10.
 			cfg:  Config{}.QuietAll(),
-			want: "{Landlock V10; FS: ∅; Net: ∅; Scoped: ∅ (quiet)}",
+			want: "{Landlock V10; FS: ∅; Net: ∅; Scoped: ∅; Permissions: ∅ (quiet)}",
 		},
 		{
 			cfg:  V10.QuietAll().BestEffort(),
-			want: "{Landlock V10; FS: all; Net: all; Scoped: all (quiet) (best effort)}",
+			want: "{Landlock V10; FS: all; Net: all; Scoped: all; Permissions: ∅ (quiet) (best effort)}",
+		},
+		{
+			cfg:  V12.QuietAll().BestEffort(),
+			want: "{Landlock V12; FS: all; Net: all; Scoped: all; Permissions: all (quiet) (best effort)}",
 		},
 		{
 			cfg:  Config{HandledAccessFS: 1 << 63},
-			want: "{Landlock V???; FS: {1<<63}; Net: ∅; Scoped: ∅}",
+			want: "{Landlock V???; FS: {1<<63}; Net: ∅; Scoped: ∅; Permissions: ∅}",
 		},
 	} {
 		got := tc.cfg.String()
@@ -135,16 +147,23 @@ func TestNewConfig(t *testing.T) {
 			want: Config{Scoped: ll.ScopeSignal},
 		},
 		{
+			name: "permission_capability_use",
+			args: []any{PermissionSet(ll.PermissionCapabilityUse)},
+			want: Config{HandledPermissions: ll.PermissionCapabilityUse},
+		},
+		{
 			name: "christmas_tree",
 			args: []any{
 				AccessFSSet(ll.AccessFSReadDir | ll.AccessFSReadFile),
 				AccessNetSet(ll.AccessNetBindTCP | ll.AccessNetConnectTCP),
 				ScopedSet(ll.ScopeSignal | ll.ScopeAbstractUnixSocket),
+				PermissionSet(ll.PermissionNamespaceUse | ll.PermissionCapabilityUse),
 			},
 			want: Config{
-				HandledAccessFS:  ll.AccessFSReadDir | ll.AccessFSReadFile,
-				HandledAccessNet: ll.AccessNetBindTCP | ll.AccessNetConnectTCP,
-				Scoped:           ll.ScopeSignal | ll.ScopeAbstractUnixSocket,
+				HandledAccessFS:    ll.AccessFSReadDir | ll.AccessFSReadFile,
+				HandledAccessNet:   ll.AccessNetBindTCP | ll.AccessNetConnectTCP,
+				Scoped:             ll.ScopeSignal | ll.ScopeAbstractUnixSocket,
+				HandledPermissions: ll.PermissionNamespaceUse | ll.PermissionCapabilityUse,
 			},
 		},
 	} {
@@ -189,6 +208,11 @@ func TestNewConfigFailures(t *testing.T) {
 		// May not specify an unsupported ScopedSet value
 		{ScopedSet(1 << 2)},
 		{ScopedSet(1 << 63)},
+		// May not specify two PermissionSets
+		{PermissionSet(ll.PermissionNamespaceUse), PermissionSet(ll.PermissionCapabilityUse)},
+		// May not specify an unsupported PermissionSet value
+		{PermissionSet(1 << 2)},
+		{PermissionSet(1 << 63)},
 	} {
 		_, err := NewConfig(args...)
 		if err == nil {
@@ -209,6 +233,8 @@ func TestConfigValid(t *testing.T) {
 		{name: "v10_best_effort", cfg: V10.BestEffort(), want: true},
 		{name: "v10_quiet", cfg: V10.QuietAll(), want: true},
 		{name: "v11", cfg: V11, want: true},
+		{name: "v12", cfg: V12, want: true},
+		{name: "v12_quiet", cfg: V12.QuietAll(), want: true},
 		{
 			name: "unknown_fs_right",
 			cfg:  Config{HandledAccessFS: 1 << 17},
@@ -232,6 +258,11 @@ func TestConfigValid(t *testing.T) {
 		{
 			name: "unknown_scope",
 			cfg:  Config{Scoped: 1 << 2},
+			want: false,
+		},
+		{
+			name: "unknown_permission",
+			cfg:  Config{HandledPermissions: 1 << 2},
 			want: false,
 		},
 		{
@@ -265,6 +296,7 @@ func TestCompatibleWithABIUnknownAccessRights(t *testing.T) {
 		{HandledAccessFS: 1 << 63},
 		{HandledAccessNet: 1 << 63},
 		{Scoped: 1 << 63},
+		{HandledPermissions: 1 << 63},
 	} {
 		for i, abi := range abiInfos {
 			if cfg.compatibleWithABI(abi) {
@@ -327,6 +359,16 @@ func TestRulesetAttr(t *testing.T) {
 				HandledAccessFS:  (1 << 17) - 1,
 				HandledAccessNet: (1 << 4) - 1,
 				Scoped:           (1 << 2) - 1,
+			},
+		},
+		{
+			name: "v12 includes handled permissions",
+			cfg:  V12,
+			want: ll.RulesetAttr{
+				HandledAccessFS:    (1 << 17) - 1,
+				HandledAccessNet:   (1 << 4) - 1,
+				Scoped:             (1 << 2) - 1,
+				HandledPermissions: (1 << 2) - 1,
 			},
 		},
 		{

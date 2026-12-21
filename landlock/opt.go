@@ -14,6 +14,7 @@ type Rule interface {
 	//
 	//   - rule.accessFS ⊆ HandledAccessFS for FSRules
 	//   - rule.accessNet ⊆ HandledAccessNet for NetRules
+	//   - rule.permissions ⊆ HandledPermissions for CapabilityRules and NamespaceRules
 	//
 	// If the rule is unsupportable under the given Config at
 	// all, ok is false. This happens when c represents a Landlock

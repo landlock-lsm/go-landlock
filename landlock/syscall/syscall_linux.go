@@ -44,6 +44,8 @@ func LandlockGetErrata() (errata int, err error) {
 const (
 	RuleTypePathBeneath = unix.LANDLOCK_RULE_PATH_BENEATH
 	RuleTypeNetPort     = 2 // TODO: Use it from sys/unix when available.
+	RuleTypeNamespace   = 3 // TODO: Use it from sys/unix when available.
+	RuleTypeCapability  = 4 // TODO: Use it from sys/unix when available.
 )
 
 // LandlockAddPathBeneathRule adds a rule of type "path beneath" to
@@ -57,6 +59,20 @@ func LandlockAddPathBeneathRule(rulesetFD int, attr *PathBeneathAttr, flags int)
 // attr defines the rule parameters. flags must currently be 0.
 func LandlockAddNetPortRule(rulesetFD int, attr *NetPortAttr, flags int) error {
 	return LandlockAddRule(rulesetFD, RuleTypeNetPort, unsafe.Pointer(attr), flags)
+}
+
+// LandlockAddNamespaceRule adds a rule of type "namespace" to the
+// given ruleset FD. attr defines the rule parameters. flags must
+// currently be 0.
+func LandlockAddNamespaceRule(rulesetFD int, attr *NamespaceAttr, flags int) error {
+	return LandlockAddRule(rulesetFD, RuleTypeNamespace, unsafe.Pointer(attr), flags)
+}
+
+// LandlockAddCapabilityRule adds a rule of type "capability" to the
+// given ruleset FD. attr defines the rule parameters. flags must
+// currently be 0.
+func LandlockAddCapabilityRule(rulesetFD int, attr *CapabilityAttr, flags int) error {
+	return LandlockAddRule(rulesetFD, RuleTypeCapability, unsafe.Pointer(attr), flags)
 }
 
 // LandlockAddRule is the generic landlock_add_rule syscall.
