@@ -21,6 +21,7 @@ Landlock is a Linux kernel feature and can restrict the following types of acces
 * Filesystem access
 * Some network operations
 * Some IPC operations
+* Linux capabilities and namespaces
 
 More details and examples in the [Go-Landlock
 documentation](https://pkg.go.dev/github.com/landlock-lsm/go-landlock/landlock)
@@ -35,7 +36,7 @@ distributions](https://landlock.io/integrations/#linux-distributions).
 In a Go program, after starting up and doing program initialization work, run:
 
 ```
-err := landlock.V11.BestEffort().RestrictPaths(
+err := landlock.V12.BestEffort().RestrictPaths(
     landlock.RODirs("/usr", "/bin"),
     landlock.RWDirs("/tmp"),
 )

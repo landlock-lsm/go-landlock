@@ -5,12 +5,12 @@
 // The following invocation will restrict all goroutines so that they
 // can only read from /usr, /bin and /tmp, and only write to /tmp:
 //
-//	err := landlock.V11.BestEffort().RestrictPaths(
+//	err := landlock.V12.BestEffort().RestrictPaths(
 //	    landlock.RODirs("/usr", "/bin"),
 //	    landlock.RWDirs("/tmp"),
 //	)
 //
-// This will restrict file access using Landlock V11, if available. If
+// This will restrict file access using Landlock V12, if available. If
 // unavailable, it will attempt using earlier Landlock versions than
 // the one requested. If no Landlock version is available, it will
 // still succeed, without restricting file accesses.
@@ -20,7 +20,7 @@
 // The following invocation will restrict all goroutines so that they
 // can only bind to TCP port 8080 and only connect to TCP port 53:
 //
-//	err := landlock.V11.BestEffort().RestrictNet(
+//	err := landlock.V12.BestEffort().RestrictNet(
 //	    landlock.BindTCP(8080),
 //	    landlock.ConnectTCP(53),
 //	)
@@ -31,7 +31,7 @@
 // The following invocation permits sending DNS queries to UDP port 53,
 // from an arbitrary ephemeral source port:
 //
-//	err := landlock.V11.BestEffort().RestrictNet(
+//	err := landlock.V12.BestEffort().RestrictNet(
 //	    landlock.BindUDP(0),
 //	    landlock.ConnectSendUDP(53),
 //	)
@@ -55,18 +55,35 @@
 // The following invocation will restrict IPC to more privileged
 // Landlock domains, if possible:
 //
-//	err := landlock.V11.BestEffort().RestrictScoped()
+//	err := landlock.V12.BestEffort().RestrictScoped()
 //
 // This functionality is available since Landlock V6.
 //
+// # Restricting capabilities and namespaces
+//
+// Since Landlock V12, [Config.Restrict] also restricts the use of
+// Linux capabilities (see capabilities(7)) and namespace creation or
+// reassociation (see namespaces(7)), unless permitted with
+// [UseCapabilities] and [UseNamespaces].
+//
+// For example, the following invocation restricts capability and
+// namespace use while permitting user namespace creation and
+// CAP_SYS_CHROOT:
+//
+//	err := landlock.V12.BestEffort().Restrict(
+//	    landlock.RODirs("/usr", "/bin"),
+//	    landlock.RWDirs("/tmp"),
+//	    landlock.UseNamespaces(unix.CLONE_NEWUSER),
+//	    landlock.UseCapabilities(unix.CAP_SYS_CHROOT),
+//	)
+//
 // # Restricting all types of operations at once
 //
-// The following invocation restricts all types of operations at once.
-// The effect is the same as calling [Config.RestrictPaths],
-// [Config.RestrictNet] and [Config.RestrictScoped] one after another,
-// but it happens in one step.
+// The following invocation restricts all types of operations at once,
+// covering filesystem paths, network ports, IPC scopes, and capability
+// and namespace permissions in one step:
 //
-//	err := landlock.V11.BestEffort().Restrict(
+//	err := landlock.V12.BestEffort().Restrict(
 //	    landlock.RODirs("/usr", "/bin"),
 //	    landlock.RWDirs("/tmp"),
 //	    landlock.BindTCP(8080),
@@ -75,9 +92,9 @@
 //
 // # More possible invocations
 //
-// landlock.V11.RestrictPaths(...) (without the call to
+// landlock.V12.RestrictPaths(...) (without the call to
 // [Config.BestEffort]) enforces the given rules using the
-// capabilities of Landlock V11, but returns an error if that
+// capabilities of Landlock V12, but returns an error if that
 // functionality is not available on the system that the program is
 // running on.
 //
@@ -99,14 +116,14 @@
 // [Config.QuietAll] in combination with the [QuietPaths] and
 // [QuietPorts] rules:
 //
-//	err := landlock.V11.BestEffort().QuietAll().Restrict(
+//	err := landlock.V12.BestEffort().QuietAll().Restrict(
 //	    landlock.RODirs("/usr", "/bin"),
 //	    landlock.QuietPaths("/home/user/.cache"),
 //	)
 //
-// [Config.QuietAll] also turns off logging for the denied IPC scopes
-// of the configuration.  Unlike files and ports, these do not need to
-// be marked with a rule.
+// [Config.QuietAll] also turns off logging for the denied IPC scopes,
+// capabilities, and namespaces of the configuration.  Unlike files and
+// ports, these do not need to be marked with a rule.
 //
 // # Landlock ABI versioning
 //
@@ -123,7 +140,7 @@
 // as there is a risk that new Landlock versions will break operations
 // that their programs rely on.
 //
-// The documentation for [landlock.V11] and the adjacent version
+// The documentation for [landlock.V12] and the adjacent version
 // numbers explains what you need to look for when upgrading between
 // Landlock ABI versions.
 //

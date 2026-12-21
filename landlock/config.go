@@ -155,6 +155,48 @@ const (
 // Upgrading from V10 to V11 is always safe: V11 does not restrict any
 // additional operations.
 //
+// # Upgrading to V12
+//
+// If you only use [Config.RestrictPaths], [Config.RestrictNet], or
+// [Config.RestrictScoped], upgrading from V11 to V12 is always safe,
+// because those methods do not restrict capabilities or namespaces.
+//
+// When upgrading from V11 to V12 with [Config.Restrict], two
+// additional categories of operations are restricted by default:
+//
+//   - Exercising Linux capabilities (see capabilities(7)), including
+//     capabilities held before enforcement or gained later in a user
+//     namespace.  Permit required capabilities explicitly with
+//     [UseCapabilities].
+//   - Creating or reassociating with Linux namespaces (see
+//     namespaces(7)), such as through clone(2), unshare(2), setns(2),
+//     open_tree(2), or fsmount(2).  Permit required namespace types
+//     explicitly with [UseNamespaces].
+//
+// Unprivileged programs that do not exercise Linux capabilities and do
+// not create or enter namespaces can upgrade to V12 without adding
+// rules.
+//
+// Programs that create or enter namespaces need to account for
+// overlapping capability checks when both permissions are restricted
+// (as in [V12]):
+//
+//   - Creating a user namespace (CLONE_NEWUSER) requires only
+//     [UseNamespaces](unix.CLONE_NEWUSER) and no capability rule.
+//     However, configuring user and group ID mappings on a child
+//     process (for example, through [syscall.SysProcAttr] UidMappings
+//     and GidMappings) writes to /proc/<pid>/setgroups, uid_map, and
+//     gid_map, which requires CAP_SYS_ADMIN, CAP_SETUID, and
+//     CAP_SETGID.
+//   - Creating or entering non-user namespaces requires
+//     [UseCapabilities](unix.CAP_SYS_ADMIN) in addition to
+//     [UseNamespaces] for the namespace type, and entering a mount
+//     namespace with setns(2) additionally requires CAP_SYS_CHROOT.
+//
+// If [Config.QuietAll] is enabled, capability and namespace denials
+// are quieted outright (like IPC scope denials), without needing
+// additional rules.
+//
 // [Kernel Documentation about Access Rights]: https://www.kernel.org/doc/html/latest/userspace-api/landlock.html#access-rights
 var (
 	// Landlock V1 support (basic file operations).
@@ -194,7 +236,7 @@ var v0 = Config{}
 // restricted and the constraints on it (e.g., best effort mode).
 //
 // It is recommended to use one of the preset configurations such as
-// [landlock.V11], which restrict the full set of access rights
+// [landlock.V12], which restrict the full set of access rights
 // available at this Landlock ABI version.
 type Config struct {
 	// HandledAccessFS is the set of filesystem access rights to restrict.
@@ -441,12 +483,12 @@ func (c Config) QuietAll() Config {
 // that they can only read from /usr, /bin and /tmp, and only write to
 // /tmp:
 //
-//	err := landlock.V11.RestrictPaths(
+//	err := landlock.V12.RestrictPaths(
 //	    landlock.RODirs("/usr", "/bin"),
 //	    landlock.RWDirs("/tmp"),
 //	)
 //	if err != nil {
-//	    log.Fatalf("landlock.V11.RestrictPaths(): %v", err)
+//	    log.Fatalf("landlock.V12.RestrictPaths(): %v", err)
 //	}
 //
 // RestrictPaths returns an error if any of the given paths does not
@@ -561,7 +603,7 @@ func (c Config) RestrictPaths(rules ...Rule) error {
 // the package-level documentation.
 //
 // Landlock's network sandboxing support is still incomplete as of
-// Landlock ABI v11 and we recommend using additional sandboxing
+// Landlock ABI v12 and we recommend using additional sandboxing
 // mechanisms to augment it.
 //
 // To restrict multiple types of access rights at the same time, use
@@ -598,16 +640,17 @@ func (c Config) RestrictScoped() error {
 	return restrict(c)
 }
 
-// Restrict restricts all types of access rights which are
-// restrictable with the Config.
+// Restrict restricts all types of access rights and permissions which
+// are restrictable with the Config.
 //
-// Using Landlock V11, this is equivalent to calling all of
-// [Config.RestrictPaths], [Config.RestrictNet] and
-// [Config.RestrictScoped] with the respective subset of rule
-// arguments that apply to them.
+// Using Landlock V12, this restricts filesystem access (as in
+// [Config.RestrictPaths]), network access (as in [Config.RestrictNet]),
+// scoped IPC (as in [Config.RestrictScoped]), and capability and
+// namespace permissions ([Config.HandledPermissions], configured with
+// [UseCapabilities] and [UseNamespaces]).
 //
 // In future Landlock versions, this function might restrict
-// additional types of access rights which are specified in the [Config].
+// additional types of operations which are specified in the [Config].
 func (c Config) Restrict(rules ...Rule) error {
 	return restrict(c, rules...)
 }
