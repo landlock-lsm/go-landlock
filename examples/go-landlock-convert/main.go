@@ -22,7 +22,7 @@ import (
 )
 
 func main() {
-	if err := landlock.V11.BestEffort().Restrict(); err != nil {
+	if err := landlock.V12.BestEffort().Restrict(); err != nil {
 		log.Fatal("Could not enable Landlock:", err)
 	}
 
