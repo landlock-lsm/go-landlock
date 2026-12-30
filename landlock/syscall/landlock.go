@@ -105,6 +105,10 @@ type RulesetAttr struct {
 
 // PathBeneathAttr references a file hierarchy and defines the desired
 // extent to which it should be usable when the rule is enforced.
+//
+// Warning: This struct is **not** binary compatible with `struct
+// landlock_path_beneath_attr` in C, and intended for use with
+// [LandlockAddPathBeneathRule].
 type PathBeneathAttr struct {
 	// AllowedAccess is a bitmask of allowed actions for this file
 	// hierarchy (cf. "Filesystem flags"). The enabled bits must

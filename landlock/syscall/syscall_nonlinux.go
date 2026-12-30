@@ -4,7 +4,6 @@ package syscall
 
 import (
 	"syscall"
-	"unsafe"
 )
 
 func LandlockCreateRuleset(attr *RulesetAttr, flags int) (fd int, err error) {
@@ -17,10 +16,6 @@ func LandlockGetABIVersion() (version int, err error) {
 
 func LandlockGetErrata() (errata int, err error) {
 	return -1, syscall.ENOSYS
-}
-
-func LandlockAddRule(rulesetFD int, ruleType int, ruleAttr unsafe.Pointer, flags int) (err error) {
-	return syscall.ENOSYS
 }
 
 func LandlockAddPathBeneathRule(rulesetFD int, attr *PathBeneathAttr, flags int) error {

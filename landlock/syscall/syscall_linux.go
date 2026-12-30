@@ -50,17 +50,24 @@ const (
 // the given ruleset fd. attr defines the rule parameters. flags must
 // currently be 0.
 func LandlockAddPathBeneathRule(rulesetFD int, attr *PathBeneathAttr, flags int) error {
-	return LandlockAddRule(rulesetFD, RuleTypePathBeneath, unsafe.Pointer(attr), flags)
+	// PathBeneathAttr was historically accidentally declared with
+	// an "int" file descriptor, which broke on 64-bit big-endian
+	// systems.
+	pbAttr := &unix.LandlockPathBeneathAttr{
+		Allowed_access: attr.AllowedAccess,
+		Parent_fd:      int32(attr.ParentFd),
+	}
+	return landlockAddRule(rulesetFD, RuleTypePathBeneath, unsafe.Pointer(pbAttr), flags)
 }
 
 // LandlockAddNetPortRule adds a rule of type "net port" to the given ruleset FD.
 // attr defines the rule parameters. flags must currently be 0.
 func LandlockAddNetPortRule(rulesetFD int, attr *NetPortAttr, flags int) error {
-	return LandlockAddRule(rulesetFD, RuleTypeNetPort, unsafe.Pointer(attr), flags)
+	return landlockAddRule(rulesetFD, RuleTypeNetPort, unsafe.Pointer(attr), flags)
 }
 
-// LandlockAddRule is the generic landlock_add_rule syscall.
-func LandlockAddRule(rulesetFD int, ruleType int, ruleAttr unsafe.Pointer, flags int) (err error) {
+// landlockAddRule is the generic landlock_add_rule syscall.
+func landlockAddRule(rulesetFD int, ruleType int, ruleAttr unsafe.Pointer, flags int) (err error) {
 	_, _, e1 := syscall.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, uintptr(rulesetFD), uintptr(ruleType), uintptr(ruleAttr), uintptr(flags), 0, 0)
 	if e1 != 0 {
 		err = syscall.Errno(e1)
